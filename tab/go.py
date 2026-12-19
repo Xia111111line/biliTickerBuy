@@ -64,7 +64,12 @@ def _parse_sale_start(value) -> datetime.datetime | None:
     if isinstance(value, (int, float)):
         return datetime.datetime.fromtimestamp(value, tz=BEIJING_TZ)
     if isinstance(value, str) and value.strip():
-        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S"):
+        for fmt in (
+            "%Y-%m-%d %H:%M:%S.%f",
+            "%Y-%m-%dT%H:%M:%S.%f",
+            "%Y-%m-%d %H:%M:%S",
+            "%Y-%m-%dT%H:%M:%S",
+        ):
             try:
                 return datetime.datetime.strptime(value, fmt).replace(tzinfo=BEIJING_TZ)
             except ValueError:
@@ -194,7 +199,7 @@ def go_start_tab():
                             type="datetime-local"
                             id="datetime"
                             name="datetime"
-                            step="1"
+                            step="0.001"
                             class="btb-native-datetime-input"
                         >
                     </div>
@@ -215,6 +220,7 @@ def go_start_tab():
                 minimum=1,
                 info="默认抢票请求间隔（单位：毫秒）",
             )
+
     @runtime_state_writer(GO_UPLOADED_FILES_STATE_KEY, kind="path_list")
     def upload(filepath):
         try:
@@ -269,7 +275,9 @@ def go_start_tab():
             gr.Warning("已经过起售时间，不需要填写抢票时间。\n")
             return ""
 
-        autofill_value = latest_sale_start.strftime("%Y-%m-%dT%H:%M:%S")
+        autofill_value = latest_sale_start.replace(tzinfo=None).isoformat(
+            timespec="milliseconds" if latest_sale_start.microsecond else "seconds"
+        )
         if len(unique_sale_starts) == 1:
             gr.Info("已自动填写抢票时间。\n")
             return autofill_value
