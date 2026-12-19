@@ -93,11 +93,20 @@ def _page_gate_result_fields(result: Any) -> tuple[bool, str]:
     """Keep the countdown code independent from the page-check implementation."""
 
     if isinstance(result, bool):
-        return result, "购票页校验：检测到「立即购票」。" if result else "购票页校验：尚未检测到「立即购票」。"
+        return (
+            result,
+            "购票页校验：检测到「立即购票」。"
+            if result
+            else "购票页校验：尚未检测到「立即购票」。",
+        )
     ready = bool(getattr(result, "ready", False))
     message = getattr(result, "message", None)
     if not isinstance(message, str) or not message:
-        message = "购票页校验：检测到「立即购票」。" if ready else "购票页校验：尚未检测到「立即购票」。"
+        message = (
+            "购票页校验：检测到「立即购票」。"
+            if ready
+            else "购票页校验：尚未检测到「立即购票」。"
+        )
     return ready, message
 
 
@@ -170,23 +179,17 @@ def wait_until_start(
         }
         yield {"message": "倒计时默认使用会员购 Date 时间源。"}
 
-    for fmt in (
-        "%Y-%m-%dT%H:%M:%S",
-        "%Y-%m-%d %H:%M:%S",
-        "%Y-%m-%dT%H:%M",
-        "%Y-%m-%d %H:%M",
-    ):
-        try:
-            target_time = datetime.datetime.strptime(time_start.strip(), fmt).replace(
-                tzinfo=BEIJING_TZ
-            )
-            break
-        except ValueError:
-            continue
-    else:
-        raise ValueError(f"无法解析抢票时间: {time_start!r}")
+    from interface.config import normalize_time_start
 
-    yield {"message": f"计划抢票开始时间: {target_time.strftime('%Y-%m-%d %H:%M:%S')}"}
+    try:
+        normalized = normalize_time_start(time_start)
+        target_time = datetime.datetime.fromisoformat(normalized).replace(
+            tzinfo=BEIJING_TZ
+        )
+    except ValueError as exc:
+        raise ValueError(f"无法解析抢票时间: {time_start!r}") from exc
+
+    yield {"message": f"计划抢票开始时间: {normalized.replace('T', ' ')}"}
 
     if hasattr(time_service, "countdown_now"):
         countdown_now = time_service.countdown_now
@@ -262,9 +265,7 @@ def wait_until_start(
         ):
             page_next_check_at = time.perf_counter() + page_poll_interval_seconds
             try:
-                page_ready, page_message = _page_gate_result_fields(
-                    page_status_check()
-                )
+                page_ready, page_message = _page_gate_result_fields(page_status_check())
             except Exception as exc:
                 page_message = f"购票页校验请求失败，继续等待：{exc}"
             yield {
