@@ -215,6 +215,7 @@ def go_start_tab():
                 minimum=1,
                 info="默认抢票请求间隔（单位：毫秒）",
             )
+
     @runtime_state_writer(GO_UPLOADED_FILES_STATE_KEY, kind="path_list")
     def upload(filepath):
         try:
@@ -278,6 +279,10 @@ def go_start_tab():
             "抢票的起始时间不一样，已自动填写为最晚的起售时间，确保所有票档届时都已开始抢票。\n"
         )
         return autofill_value
+
+    from tab.proxy_quota import quota_settings, current_quota
+
+    quota_settings()
 
     def split_proxies(https_proxy_list: list[str], task_num: int) -> list[list[str]]:
         assigned_proxies: list[list[str]] = [[] for _ in range(task_num)]
@@ -391,6 +396,8 @@ def go_start_tab():
             gr.Info("抢票任务已按队列模式启动。")
             return gr.update(visible=True)
 
+        if proxy_assignment_strategy == "local_fanout" and current_quota().get_qps():
+            raise gr.Error("共享 QPS 开启时不能使用代理池并发。")
         if proxy_assignment_strategy == "local_fanout":
             fanout_proxy_pool = ",".join(https_proxy_list)
             for filename in files:
