@@ -134,6 +134,10 @@ class Buy:
                 command = [btb_path]
         command.extend(self.to_cli_args())
         env = os.environ.copy()
+        if self.config.batch_clock_offset:
+            env["BTB_BATCH_CLOCK_OFFSET"] = self.config.batch_clock_offset
+            env["BTB_SKIP_INITIAL_TIME_SYNC"] = "1"
+
         env["BTB_PARENT_PID"] = str(os.getpid())
         effective_log_level = log_level or self.config.log_level
         if effective_log_level:

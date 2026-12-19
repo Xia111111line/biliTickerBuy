@@ -84,6 +84,7 @@ def set_main_request(request):
     global main_request
     main_request = request
 
+
 if os.environ.get("BTB_NTP_SERVERS"):
     ntp_servers = os.environ.get("BTB_NTP_SERVERS").split(",")
     time_service = TimeUtil(ntp_servers=ntp_servers)
@@ -91,8 +92,10 @@ else:
     time_service = TimeUtil()
 
 
-
-if os.environ.get("BTB_SKIP_INITIAL_TIME_SYNC") == "1":
+if os.environ.get("BTB_BATCH_CLOCK_OFFSET"):
+    time_service.set_timeoffset(os.environ["BTB_BATCH_CLOCK_OFFSET"])
+    time_service.time_source = "batch"
+elif os.environ.get("BTB_SKIP_INITIAL_TIME_SYNC") == "1":
     time_service.set_timeoffset("0")
 else:
     time_service.sync_time(check_bili=False)
