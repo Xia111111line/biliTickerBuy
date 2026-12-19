@@ -511,6 +511,10 @@ def buy_stream(config: BuyConfig):
         _reset_refresh_counter()
 
     _request.set_100001_handler(_on_100001)
+    if os.getenv("BTB_BATCH_CLOCK_OFFSET"):
+        from task.batch_clock import worker_clock
+
+        worker_clock(os.environ["BTB_BATCH_CLOCK_OFFSET"], False)
 
     refresh_hot_and_warm()
 
