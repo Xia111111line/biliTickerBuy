@@ -519,13 +519,16 @@ def buy_stream(config: BuyConfig):
         ),
     )
 
-    for wait_state in _wait_until_start(
+    from task.scheduled_warmup import ScheduledWarmup
+
+    warmup = ScheduledWarmup(int(tickets_info["project_id"]), f"{base_url}/")
+    states = _wait_until_start(
         config.time_start,
-        warmup=refresh_hot_and_warm,
         page_status_check=page_status_check,
         page_check_before_seconds=page_check_before_seconds,
         page_timeout_seconds=page_timeout_seconds,
-    ):
+    )
+    for wait_state in warmup.countdown(_request, states):
         wait_message = wait_state.get("message")
         countdown_value = wait_state.get("countdown")
         countdown_seconds = wait_state.get("countdown_seconds")
@@ -552,6 +555,10 @@ def buy_stream(config: BuyConfig):
                 ),
             ),
         )
+    if warmup.hot_project:
+        is_hot_project = True
+        tickets_info["is_hot_project"] = True
+
     while isRunning:
         try:
             request_result: dict | None = None
