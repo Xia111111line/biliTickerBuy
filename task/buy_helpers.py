@@ -179,23 +179,17 @@ def wait_until_start(
         }
         yield {"message": "倒计时默认使用会员购 Date 时间源。"}
 
-    for fmt in (
-        "%Y-%m-%dT%H:%M:%S",
-        "%Y-%m-%d %H:%M:%S",
-        "%Y-%m-%dT%H:%M",
-        "%Y-%m-%d %H:%M",
-    ):
-        try:
-            target_time = datetime.datetime.strptime(time_start.strip(), fmt).replace(
-                tzinfo=BEIJING_TZ
-            )
-            break
-        except ValueError:
-            continue
-    else:
-        raise ValueError(f"无法解析抢票时间: {time_start!r}")
+    from interface.config import normalize_time_start
 
-    yield {"message": f"计划抢票开始时间: {target_time.strftime('%Y-%m-%d %H:%M:%S')}"}
+    try:
+        normalized = normalize_time_start(time_start)
+        target_time = datetime.datetime.fromisoformat(normalized).replace(
+            tzinfo=BEIJING_TZ
+        )
+    except ValueError as exc:
+        raise ValueError(f"无法解析抢票时间: {time_start!r}") from exc
+
+    yield {"message": f"计划抢票开始时间: {normalized.replace('T', ' ')}"}
 
     if hasattr(time_service, "countdown_now"):
         countdown_now = time_service.countdown_now
