@@ -155,7 +155,10 @@ def _build_session_ticket_preview() -> str:
         )
 
 
-def go_start_tab():
+def go_start_tab(*, local_picker=False):
+    from tab.ticket_folder import picker, selected_paths, SelectedPath
+
+    folder_state, folder_choices = picker(local_picker)
     with gr.Column(elem_classes="btb-page-section"):
         with gr.Column(elem_classes="btb-card btb-card-sky btb-layout-card"):
             with gr.Row(elem_classes="!items-stretch !gap-3"):
@@ -307,8 +310,11 @@ def go_start_tab():
         *,
         config: BuyConfig,
     ):
-        with open(filename, "r", encoding="utf-8") as file:
-            content = file.read()
+        if isinstance(filename, SelectedPath):
+            content = filename.verified()
+        else:
+            with open(filename, "r", encoding="utf-8-sig") as file:
+                content = file.read()
         filename_only = os.path.basename(filename)
         from tab.live_controls import QueueValues
 
@@ -328,7 +334,11 @@ def go_start_tab():
         )
         return proc
 
-    def start_go(files, time_start, interval):
+    def start_go(files, time_start, interval, folder, chosen):
+        try:
+            files = selected_paths(folder, chosen, files)
+        except (OSError, ValueError, TypeError) as exc:
+            raise gr.Error("配置已改变、未选择或来源冲突，请重新选择。") from exc
         if not files:
             gr.Warning("未提交抢票配置。")
             return gr.update(visible=False)
@@ -543,7 +553,7 @@ def go_start_tab():
 
     go_btn.click(
         fn=start_go,
-        inputs=[upload_ui, _time_tmp, interval_ui],
+        inputs=[upload_ui, _time_tmp, interval_ui, folder_state, folder_choices],
         outputs=task_panel,
     ).then(
         fn=refresh_task_panel,
