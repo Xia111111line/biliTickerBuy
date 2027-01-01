@@ -215,6 +215,7 @@ def go_start_tab():
                 minimum=1,
                 info="默认抢票请求间隔（单位：毫秒）",
             )
+
     @runtime_state_writer(GO_UPLOADED_FILES_STATE_KEY, kind="path_list")
     def upload(filepath):
         try:
@@ -293,6 +294,9 @@ def go_start_tab():
         with open(filename, "r", encoding="utf-8") as file:
             content = file.read()
         filename_only = os.path.basename(filename)
+        from tab.live_controls import QueueValues
+
+        config = QueueValues.consume(filename, config)
         logger.info(f"启动 {filename_only}")
         log_file_path = _build_task_log_path(filename_only)
         logger.info(f"任务 {filename_only} 的日志文件：{log_file_path}")
@@ -364,7 +368,12 @@ def go_start_tab():
             pending_files = list(files)
             pending_lock = threading.Lock()
 
-            def queue_worker(proxy_slot: str):
+            from tab.live_controls import QueueValues
+
+            queued = QueueValues(files, buy_config)
+
+            # Retain settings only while queue workers are alive.
+            def queue_worker(proxy_slot: str, _settings=queued):
                 while True:
                     with pending_lock:
                         if not pending_files:
@@ -465,6 +474,9 @@ def go_start_tab():
     ) as task_panel:
         task_refresh_token = render_task_manager_panel(task_panel)
 
+    from tab.live_controls import render_controls
+
+    render_controls()
     _time_tmp = gr.Textbox(visible=False)
     _auto_fill_time_tmp = gr.Textbox(visible=False)
     auto_fill_time_btn.click(
