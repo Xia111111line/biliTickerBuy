@@ -167,7 +167,11 @@ def wait_until_start(
             f"（时间源: {getattr(time_service, 'time_source', 'unknown')}）"
         )
     }
-    bili_check = time_service.compute_bili_time_check(attempts=2, timeout=1.5)
+    bili_check = (
+        None
+        if getattr(time_service, "time_source", None) == "batch"
+        else time_service.compute_bili_time_check(attempts=2, timeout=1.5)
+    )
     if bili_check is not None:
         yield {
             "message": (
