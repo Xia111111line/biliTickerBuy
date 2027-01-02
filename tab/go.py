@@ -401,7 +401,12 @@ def go_start_tab(*, local_picker=False):
             if queue_concurrency_limit > 0:
                 worker_count = min(worker_count, queue_concurrency_limit)
             worker_count = max(1, min(worker_count, len(files)))
-            pending_files = list(files)
+            from tab.task_queue import queue
+
+            try:
+                generation, pending_files = queue.reserve(files)
+            except (OSError, ValueError) as exc:
+                raise gr.Error("配置不可读、重复或已经加入队列。") from exc
             pending_lock = threading.Lock()
 
             from tab.live_controls import QueueValues
@@ -416,15 +421,23 @@ def go_start_tab(*, local_picker=False):
                             return
                         current_file = pending_files.pop(0)
                     try:
-                        proc = launch_task(
+                        proc = queue.launch(
+                            generation,
                             current_file,
-                            config=buy_config.with_overrides(
-                                https_proxys=proxy_slot,
+                            lambda selected: launch_task(
+                                selected,
+                                config=buy_config.with_overrides(
+                                    https_proxys=proxy_slot,
+                                ),
                             ),
                         )
+                        if proc is None:
+                            return
                         proc.wait()
                     except Exception as exc:
                         logger.exception(exc)
+                    finally:
+                        queue.finish(generation, current_file)
 
             for worker_idx in range(worker_count):
                 threading.Thread(
